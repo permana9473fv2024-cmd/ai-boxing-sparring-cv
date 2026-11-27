@@ -1,0 +1,1296 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" href="data:," />
+  <title>AI Boxing Sparring Arena — 1P & 2P Computer Vision</title>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #050811;
+      color: #f8fafc;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 14px;
+    }
+
+    .panel {
+      width: 100%;
+      max-width: 980px;
+      background: linear-gradient(180deg, #121b30 0%, #0c1222 100%);
+      border: 1px solid #253558;
+      border-radius: 16px;
+      padding: 12px 18px;
+      margin-bottom: 10px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+    }
+
+    .hud {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .hp-box { flex: 1; min-width: 185px; }
+    .hp-top {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      margin-bottom: 5px;
+    }
+    .bar-bg {
+      height: 15px;
+      background: #192238;
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid #2d3f66;
+    }
+    .bar-fill {
+      height: 100%;
+      width: 100%;
+      transition: width 0.14s ease, background 0.2s ease;
+    }
+    #pBar { background: linear-gradient(90deg, #16a34a, #4ade80); }
+    #eBar { background: linear-gradient(90deg, #dc2626, #fb923c); }
+
+    .mid {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .badge {
+      background: #17213a;
+      padding: 6px 10px;
+      border-radius: 10px;
+      text-align: center;
+      border: 1px solid #2c3e66;
+      min-width: 64px;
+    }
+    .badge small { display: block; font-size: 10px; color: #94a3b8; font-weight: 700; }
+    .badge strong { font-size: 16px; color: #38bdf8; font-weight: 900; }
+    .badge .best-sub { font-size: 9px; color: #fbbf24; margin-top: 1px; }
+
+    .combo-pill {
+      background: rgba(245, 158, 11, 0.16);
+      border: 1px solid #f59e0b;
+      color: #fbbf24;
+      padding: 6px 10px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 900;
+    }
+
+    select, input {
+      background: #17213a;
+      color: #f8fafc;
+      border: 1px solid #334875;
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    select { cursor: pointer; }
+    input { width: 105px; text-transform: uppercase; text-align: center; letter-spacing: 1px; }
+
+    button {
+      background: linear-gradient(135deg, #22c55e, #16a34a);
+      color: #052e16;
+      border: none;
+      padding: 9px 15px;
+      border-radius: 10px;
+      font-weight: 900;
+      font-size: 13px;
+      cursor: pointer;
+      transition: transform 0.12s ease, filter 0.12s ease;
+    }
+    button:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.06); }
+    button:disabled { background: #475569; color: #cbd5e1; cursor: not-allowed; }
+    .btn-secondary { background: #334155; color: #f8fafc; }
+    .btn-blue { background: linear-gradient(135deg, #38bdf8, #0284c7); color: #082f49; }
+
+    .room-bar {
+      width: 100%;
+      max-width: 980px;
+      background: #0d1527;
+      border: 1px solid #223458;
+      border-radius: 12px;
+      padding: 8px 14px;
+      margin-bottom: 10px;
+      display: none;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 12px;
+    }
+    .room-bar.active { display: flex; }
+    .room-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .room-code-tag {
+      background: rgba(56, 189, 248, 0.15);
+      border: 1px solid #38bdf8;
+      color: #7dd3fc;
+      padding: 4px 10px;
+      border-radius: 8px;
+      font-weight: 900;
+      letter-spacing: 1px;
+    }
+
+    .stage {
+      position: relative;
+      width: 100%;
+      max-width: 980px;
+      aspect-ratio: 16 / 9;
+      background: #000;
+      border-radius: 18px;
+      overflow: hidden;
+      border: 2px solid #253558;
+      box-shadow: 0 14px 38px rgba(0, 0, 0, 0.7);
+    }
+
+    video, canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform: scaleX(-1);
+    }
+
+    .result-card {
+      position: absolute;
+      inset: 0;
+      background: rgba(5, 8, 17, 0.88);
+      backdrop-filter: blur(6px);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      z-index: 10;
+      text-align: center;
+      padding: 20px;
+    }
+    .result-card.show { display: flex; }
+    .result-card h2 { font-size: 32px; font-weight: 900; color: #fbbf24; }
+    .result-card p { font-size: 14px; color: #cbd5e1; max-width: 560px; }
+    .result-grid {
+      display: flex;
+      gap: 14px;
+      margin: 6px 0 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .res-box {
+      background: #11192e;
+      border: 1px solid #26365c;
+      border-radius: 12px;
+      padding: 10px 18px;
+      min-width: 125px;
+    }
+    .res-box span { display: block; font-size: 10px; color: #94a3b8; font-weight: 700; }
+    .res-box strong { font-size: 22px; color: #38bdf8; font-weight: 900; }
+    .card-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+
+    .telemetry {
+      width: 100%;
+      max-width: 980px;
+      margin-top: 8px;
+      background: #0b1120;
+      border: 1px solid #1e2d4a;
+      border-radius: 10px;
+      padding: 7px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 12px;
+      color: #94a3b8;
+    }
+    .telemetry strong { color: #e2e8f0; }
+  </style>
+</head>
+<body>
+  <div class="panel">
+    <div class="hud">
+      <div class="hp-box">
+        <div class="hp-top"><span id="leftHpLabel">KAMU</span><span id="pHpTxt">100 HP</span></div>
+        <div class="bar-bg"><div class="bar-fill" id="pBar"></div></div>
+      </div>
+
+      <div class="mid">
+        <select id="modeSelect" title="Mode Permainan">
+          <option value="ai" selected>1P vs AI</option>
+          <option value="pass2p">2P Bergantian</option>
+          <option value="online2p">2P Online (Room)</option>
+        </select>
+        <div class="badge">
+          <small>SKOR</small>
+          <strong id="scoreTxt">0</strong>
+          <small class="best-sub" id="bestTxt">BEST: 0</small>
+        </div>
+        <div class="combo-pill" id="comboTxt">x1</div>
+        <div class="badge"><small>WAKTU</small><strong id="timeTxt">60</strong></div>
+        <select id="diffSelect" title="Tingkat Kesulitan">
+          <option value="easy">Santai</option>
+          <option value="normal" selected>Sparring</option>
+          <option value="hard">Pro</option>
+        </select>
+        <button id="startBtn" disabled>Memuat AI...</button>
+      </div>
+
+      <div class="hp-box">
+        <div class="hp-top"><span id="rightHpLabel">LAWAN</span><span id="eHpTxt">100 HP</span></div>
+        <div class="bar-bg"><div class="bar-fill" id="eBar"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="room-bar" id="roomBar">
+    <div class="room-controls">
+      <button id="createRoomBtn" class="btn-blue">Buat Room</button>
+      <input id="roomInput" type="text" maxlength="6" placeholder="KODE" />
+      <button id="joinRoomBtn" class="btn-secondary">Gabung Room</button>
+    </div>
+    <div class="room-controls">
+      <span>Kode Room: <span class="room-code-tag" id="roomCodeDisplay">-</span></span>
+      <span id="connStatusTxt" style="color:#fbbf24; font-weight:800;">Belum terhubung</span>
+    </div>
+  </div>
+
+  <div class="stage">
+    <video id="webcam" autoplay playsinline></video>
+    <canvas id="canvas"></canvas>
+
+    <div class="result-card" id="resultCard">
+      <h2 id="resTitle">PERTANDINGAN SELESAI</h2>
+      <p id="resDesc">Ringkasan hasil pertandingan.</p>
+      <div class="result-grid">
+        <div class="res-box"><span id="resBox1Lbl">SKOR AKHIR</span><strong id="resScore">0</strong></div>
+        <div class="res-box"><span id="resBox2Lbl">TOTAL HIT</span><strong id="resHits">0</strong></div>
+        <div class="res-box"><span id="resBox3Lbl">DODGE SUKSES</span><strong id="resDodges">0</strong></div>
+        <div class="res-box"><span id="resBox4Lbl">MAX COMBO</span><strong id="resCombo">x1</strong></div>
+      </div>
+      <div class="card-actions">
+        <button id="playAgainBtn">Tanding Lagi</button>
+        <button id="closeCardBtn" class="btn-secondary">Tutup</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="telemetry">
+    <span id="statusTxt">Menyiapkan MediaPipe Hand Landmarker...</span>
+    <span>FPS: <strong id="fpsTxt">0</strong> | Speed: <strong id="spdTxt">0.0</strong> px/f | Hand: <strong id="handTxt">-</strong></span>
+  </div>
+
+  <script type="module">
+    import {
+      HandLandmarker,
+      FilesetResolver
+    } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+
+    const video = document.getElementById("webcam");
+    const canvas = document.getElementById("canvas");
+    const ctx = canvas.getContext("2d");
+
+    const modeSelect = document.getElementById("modeSelect");
+    const leftHpLabel = document.getElementById("leftHpLabel");
+    const rightHpLabel = document.getElementById("rightHpLabel");
+    const pBar = document.getElementById("pBar");
+    const eBar = document.getElementById("eBar");
+    const pHpTxt = document.getElementById("pHpTxt");
+    const eHpTxt = document.getElementById("eHpTxt");
+    const scoreTxt = document.getElementById("scoreTxt");
+    const bestTxt = document.getElementById("bestTxt");
+    const comboTxt = document.getElementById("comboTxt");
+    const timeTxt = document.getElementById("timeTxt");
+    const diffSelect = document.getElementById("diffSelect");
+    const startBtn = document.getElementById("startBtn");
+    const playAgainBtn = document.getElementById("playAgainBtn");
+    const closeCardBtn = document.getElementById("closeCardBtn");
+
+    const roomBar = document.getElementById("roomBar");
+    const createRoomBtn = document.getElementById("createRoomBtn");
+    const roomInput = document.getElementById("roomInput");
+    const joinRoomBtn = document.getElementById("joinRoomBtn");
+    const roomCodeDisplay = document.getElementById("roomCodeDisplay");
+    const connStatusTxt = document.getElementById("connStatusTxt");
+
+    const resultCard = document.getElementById("resultCard");
+    const resTitle = document.getElementById("resTitle");
+    const resDesc = document.getElementById("resDesc");
+    const resBox1Lbl = document.getElementById("resBox1Lbl");
+    const resBox2Lbl = document.getElementById("resBox2Lbl");
+    const resBox3Lbl = document.getElementById("resBox3Lbl");
+    const resBox4Lbl = document.getElementById("resBox4Lbl");
+    const resScore = document.getElementById("resScore");
+    const resHits = document.getElementById("resHits");
+    const resDodges = document.getElementById("resDodges");
+    const resCombo = document.getElementById("resCombo");
+
+    const statusTxt = document.getElementById("statusTxt");
+    const fpsTxt = document.getElementById("fpsTxt");
+    const spdTxt = document.getElementById("spdTxt");
+    const handTxt = document.getElementById("handTxt");
+
+    const PRESETS = {
+      easy:   { atkWindow: 2300, feintChance: 0.15, cooldownMin: 3400, cooldownRand: 1500, dmg: 12, punchMinSpeed: 8.0,  moveSpeed: 1.4, moveRangeX: 0.14 },
+      normal: { atkWindow: 1750, feintChance: 0.32, cooldownMin: 2600, cooldownRand: 1200, dmg: 16, punchMinSpeed: 9.5,  moveSpeed: 2.5, moveRangeX: 0.20 },
+      hard:   { atkWindow: 1300, feintChance: 0.48, cooldownMin: 1850, cooldownRand: 900,  dmg: 22, punchMinSpeed: 11.0, moveSpeed: 3.8, moveRangeX: 0.25 }
+    };
+
+    let handLandmarker = null;
+    let lastVideoTime = -1;
+    let isPlaying = false;
+    let animId = null;
+    let timerId = null;
+
+    // Status 2P Bergantian
+    let p2Turn = 1; // 1 = Pemain 1, 2 = Pemain 2
+    let p1Record = null;
+
+    // Status 2P Online (PeerJS)
+    let peer = null;
+    let conn = null;
+    let isHost = false;
+    let remoteHp = 100;
+    let remoteScore = 0;
+
+    let pHp = 100;
+    let eHp = 100;
+    let score = 0;
+    let combo = 1;
+    let maxCombo = 1;
+    let hits = 0;
+    let dodges = 0;
+    let timeLeft = 60;
+    let lastHitAt = 0;
+    let counterWindowUntil = 0;
+
+    let frameCounter = 0;
+    let lastFpsTick = performance.now();
+    let currentFps = 0;
+    let latestSpeed = 0;
+    let latestHandLabel = "-";
+
+    const prevHand = new Map();
+    let popups = [];
+    let sparks = [];
+    let flashAlpha = 0;
+    let flashColor = "rgba(239, 68, 68, 0.35)";
+
+    const enemy = {
+      shake: 0,
+      xOffset: 0,
+      yOffset: 0,
+      vx: 0,
+      vy: 0,
+      nextMoveAt: 0,
+      hitSide: "LEFT",
+      nextHitSideAt: 0,
+      phase: "IDLE",
+      atkSide: "LEFT",
+      phaseStartAt: 0,
+      phaseEndAt: 0,
+      nextActionAt: 0
+    };
+
+    function getMode() {
+      return modeSelect.value;
+    }
+
+    function loadBest() {
+      const key = `boxing_best_${diffSelect.value}`;
+      const val = Number(localStorage.getItem(key) || 0);
+      bestTxt.textContent = `BEST: ${val}`;
+      return val;
+    }
+
+    function saveBest(currentScore) {
+      if (getMode() !== "ai") return;
+      const key = `boxing_best_${diffSelect.value}`;
+      const prev = loadBest();
+      if (currentScore > prev) {
+        localStorage.setItem(key, String(currentScore));
+        loadBest();
+      }
+    }
+
+    let audioCtx = null;
+    function sfx(type) {
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const t = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+
+        if (type === "hit") {
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(215 + combo * 16, t);
+          osc.frequency.exponentialRampToValueAtTime(58, t + 0.12);
+          gain.gain.setValueAtTime(0.28, t);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.13);
+          osc.start(t);
+          osc.stop(t + 0.13);
+        } else if (type === "dodge") {
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(460, t);
+          osc.frequency.exponentialRampToValueAtTime(780, t + 0.14);
+          gain.gain.setValueAtTime(0.2, t);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
+          osc.start(t);
+          osc.stop(t + 0.15);
+        } else if (type === "hurt") {
+          osc.type = "sawtooth";
+          osc.frequency.setValueAtTime(140, t);
+          osc.frequency.exponentialRampToValueAtTime(45, t + 0.24);
+          gain.gain.setValueAtTime(0.28, t);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
+          osc.start(t);
+          osc.stop(t + 0.25);
+        } else if (type === "bell") {
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(860, t);
+          gain.gain.setValueAtTime(0.24, t);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.55);
+          osc.start(t);
+          osc.stop(t + 0.55);
+        }
+      } catch (_) {}
+    }
+
+    function getCfg() {
+      return PRESETS[diffSelect.value] || PRESETS.normal;
+    }
+
+    function syncHud() {
+      const m = getMode();
+      pHp = Math.max(0, Math.min(100, pHp));
+      eHp = Math.max(0, Math.min(100, eHp));
+      pBar.style.width = `${pHp}%`;
+      eBar.style.width = `${eHp}%`;
+      pHpTxt.textContent = `${Math.round(pHp)} HP`;
+      eHpTxt.textContent = `${Math.round(eHp)} HP`;
+      scoreTxt.textContent = String(score);
+      comboTxt.textContent = `x${combo}`;
+      timeTxt.textContent = String(Math.max(0, timeLeft));
+
+      if (m === "pass2p") {
+        leftHpLabel.textContent = p2Turn === 1 ? "PEMAIN 1" : "PEMAIN 2";
+        rightHpLabel.textContent = "TARGET AI";
+      } else if (m === "online2p") {
+        leftHpLabel.textContent = isHost ? "KAMU (HOST)" : "KAMU (GUEST)";
+        rightHpLabel.textContent = "TEMAN (REMOTE)";
+      } else {
+        leftHpLabel.textContent = "KAMU";
+        rightHpLabel.textContent = "LAWAN";
+      }
+    }
+
+    function sendPeer(payload) {
+      if (getMode() === "online2p" && conn && conn.open) {
+        conn.send(payload);
+      }
+    }
+
+    function setupPeer(customId = null) {
+      if (peer) {
+        peer.destroy();
+        peer = null;
+      }
+      const idToUse = customId || undefined;
+      peer = new Peer(idToUse);
+
+      peer.on("open", (id) => {
+        if (isHost) {
+          roomCodeDisplay.textContent = id;
+          connStatusTxt.textContent = "Menunggu teman masuk...";
+        } else {
+          connStatusTxt.textContent = "Peer siap";
+        }
+      });
+
+      peer.on("connection", (incomingConn) => {
+        conn = incomingConn;
+        bindConnectionEvents();
+      });
+
+      peer.on("error", (err) => {
+        connStatusTxt.textContent = `Error: ${err.type || err.message}`;
+      });
+    }
+
+    function bindConnectionEvents() {
+      conn.on("open", () => {
+        connStatusTxt.textContent = "TERHUBUNG!";
+        connStatusTxt.style.color = "#4ade80";
+        statusTxt.textContent = isHost
+          ? "Teman sudah terhubung! Klik 'Mulai Ronde' untuk mulai."
+          : "Terhubung ke Room! Menunggu Host memulai ronde...";
+      });
+
+      conn.on("data", (data) => {
+        if (!data || !data.type) return;
+        if (data.type === "start") {
+          startGame(true);
+        } else if (data.type === "state") {
+          remoteHp = data.hp;
+          remoteScore = data.score;
+          eHp = remoteHp;
+          syncHud();
+        } else if (data.type === "hit_you") {
+          pHp = Math.max(0, pHp - (data.dmg || 10));
+          sfx("hurt");
+          flashColor = "rgba(239, 68, 68, 0.35)";
+          flashAlpha = 1;
+          addPopup(canvas.width * 0.5, canvas.height * 0.34, `PUKULAN TEMAN! -${data.dmg || 10} HP`, "#f87171", 22);
+          syncHud();
+        } else if (data.type === "finish") {
+          finishMatch(data.title, data.desc, true);
+        }
+      });
+
+      conn.on("close", () => {
+        connStatusTxt.textContent = "Koneksi terputus";
+        connStatusTxt.style.color = "#f87171";
+      });
+    }
+
+    function onModeChange() {
+      const m = getMode();
+      resultCard.classList.remove("show");
+      p2Turn = 1;
+      p1Record = null;
+      remoteHp = 100;
+      remoteScore = 0;
+
+      if (m === "online2p") {
+        roomBar.classList.add("active");
+        bestTxt.textContent = "2P ONLINE";
+        statusTxt.textContent = "Klik 'Buat Room' atau masukkan Kode Room teman lalu klik 'Gabung Room'.";
+      } else {
+        roomBar.classList.remove("active");
+        if (m === "pass2p") {
+          bestTxt.textContent = "2P DUEL";
+          statusTxt.textContent = "Mode 2P Bergantian: Pemain 1 main dulu, lalu giliran Pemain 2.";
+        } else {
+          loadBest();
+          statusTxt.textContent = "Mode 1P vs AI siap.";
+        }
+      }
+      syncHud();
+    }
+
+    function addPopup(x, y, text, color = "#fbbf24", size = 21) {
+      popups.push({ x, y, text, color, size, alpha: 1 });
+    }
+
+    function addSparks(x, y, color = "#38bdf8", count = 12) {
+      for (let i = 0; i < count; i++) {
+        const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+        const spd = 2.5 + Math.random() * 5.2;
+        sparks.push({
+          x,
+          y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd,
+          life: 1,
+          color
+        });
+      }
+    }
+
+    function drawEffects() {
+      for (let i = sparks.length - 1; i >= 0; i--) {
+        const s = sparks[i];
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, s.life);
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, 4.5, 0, Math.PI * 2);
+        ctx.fillStyle = s.color;
+        ctx.fill();
+        ctx.restore();
+
+        s.x += s.vx;
+        s.y += s.vy;
+        s.life -= 0.05;
+        if (s.life <= 0) sparks.splice(i, 1);
+      }
+
+      for (let i = popups.length - 1; i >= 0; i--) {
+        const p = popups[i];
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.scale(-1, 1);
+        ctx.globalAlpha = Math.max(0, p.alpha);
+        ctx.font = `900 ${p.size}px 'Segoe UI', sans-serif`;
+        ctx.textAlign = "center";
+        ctx.strokeStyle = "rgba(0,0,0,0.82)";
+        ctx.lineWidth = 4;
+        ctx.strokeText(p.text, 0, 0);
+        ctx.fillStyle = p.color;
+        ctx.fillText(p.text, 0, 0);
+        ctx.restore();
+
+        p.y -= 1.65;
+        p.alpha -= 0.028;
+        if (p.alpha <= 0) popups.splice(i, 1);
+      }
+
+      if (flashAlpha > 0) {
+        ctx.save();
+        ctx.fillStyle = flashColor;
+        ctx.globalAlpha = flashAlpha;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.restore();
+        flashAlpha -= 0.06;
+      }
+    }
+
+    function getEnemyCenter(now) {
+      const enraged = eHp <= 40;
+      const sx = enemy.shake > 0 ? (Math.random() - 0.5) * 18 : 0;
+      const bob = Math.sin(now * (enraged ? 0.012 : 0.007)) * 6;
+      return {
+        cx: canvas.width * 0.5 + enemy.xOffset + sx,
+        cy: canvas.height * 0.5 + enemy.yOffset + bob
+      };
+    }
+
+    function getTargetPos(now) {
+      const { cx, cy } = getEnemyCenter(now);
+      const dx = canvas.width * 0.115;
+      return {
+        x: enemy.hitSide === "LEFT" ? cx + dx : cx - dx,
+        y: cy - 12
+      };
+    }
+
+    function drawBoxer(now) {
+      const enraged = eHp <= 40;
+      if (enemy.shake > 0) enemy.shake--;
+
+      const { cx, cy } = getEnemyCenter(now);
+
+      ctx.save();
+
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.22)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, canvas.height * 0.78);
+      ctx.lineTo(canvas.width, canvas.height * 0.78);
+      ctx.stroke();
+
+      ctx.fillStyle = enemy.shake > 0 ? "rgba(254, 202, 202, 0.88)" : "rgba(15, 23, 42, 0.82)";
+      ctx.strokeStyle = enraged ? "#fb923c" : "#38bdf8";
+      ctx.lineWidth = 3.5;
+
+      ctx.beginPath();
+      ctx.ellipse(cx, cy + 38, 82, 58, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - 18);
+      ctx.lineTo(cx, cy + 92);
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.45)";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(cx, cy - 52, 40, 0, Math.PI * 2);
+      ctx.fillStyle = enemy.shake > 0 ? "rgba(254, 202, 202, 0.92)" : "rgba(30, 41, 59, 0.88)";
+      ctx.strokeStyle = enraged ? "#ef4444" : "#e2e8f0";
+      ctx.lineWidth = 3.5;
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(cx + 23, cy - 48, 12, 0, Math.PI * 2);
+      ctx.arc(cx - 23, cy - 48, 12, 0, Math.PI * 2);
+      ctx.fillStyle = enraged ? "rgba(220, 38, 38, 0.8)" : "rgba(2, 132, 199, 0.75)";
+      ctx.fill();
+
+      const isAdvancing = enemy.phase === "ATTACK" || enemy.phase === "FEINT";
+      const leftOffset = enemy.phase !== "IDLE" && enemy.atkSide === "LEFT" ? 94 : 66;
+      const rightOffset = enemy.phase !== "IDLE" && enemy.atkSide === "RIGHT" ? 94 : 66;
+      const gloveY = isAdvancing ? cy - 28 : cy - 12;
+
+      const drawGlove = (gx, gy, hot) => {
+        ctx.beginPath();
+        ctx.arc(gx, gy, hot ? 30 : 24, 0, Math.PI * 2);
+        ctx.fillStyle = hot ? "rgba(239, 68, 68, 0.95)" : "rgba(185, 28, 28, 0.86)";
+        ctx.fill();
+        ctx.lineWidth = 3.5;
+        ctx.strokeStyle = hot ? "#fef08a" : "#ffffff";
+        ctx.stroke();
+      };
+
+      drawGlove(cx + leftOffset, gloveY, enemy.phase === "ATTACK" && enemy.atkSide === "LEFT");
+      drawGlove(cx - rightOffset, gloveY, enemy.phase === "ATTACK" && enemy.atkSide === "RIGHT");
+
+      ctx.restore();
+
+      if (enemy.phase !== "ATTACK") {
+        const t = getTargetPos(now);
+        const isCounter = now < counterWindowUntil;
+        const pulseR = 38 + Math.sin(now * 0.012) * 3;
+
+        ctx.save();
+        ctx.translate(t.x, t.y);
+        ctx.beginPath();
+        ctx.arc(0, 0, pulseR, 0, Math.PI * 2);
+        ctx.fillStyle = isCounter ? "rgba(250, 204, 21, 0.92)" : "rgba(249, 115, 22, 0.86)";
+        ctx.fill();
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = "#ffffff";
+        ctx.stroke();
+
+        ctx.scale(-1, 1);
+        ctx.fillStyle = isCounter ? "#0f172a" : "#ffffff";
+        ctx.font = "900 12px 'Segoe UI', sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(isCounter ? "COUNTER!" : "PUNCH", 0, 4);
+        ctx.restore();
+      }
+    }
+
+    function drawAttackOverlay(now) {
+      if (enemy.phase === "FEINT") {
+        const half = canvas.width * 0.5;
+        ctx.save();
+        ctx.translate(half, 46);
+        ctx.scale(-1, 1);
+        ctx.font = "900 20px 'Segoe UI', sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#38bdf8";
+        ctx.strokeStyle = "rgba(0,0,0,0.85)";
+        ctx.lineWidth = 4;
+        ctx.strokeText("FEINT! AWAS TIPUAN LAWAN...", 0, 0);
+        ctx.fillText("FEINT! AWAS TIPUAN LAWAN...", 0, 0);
+        ctx.restore();
+        return;
+      }
+
+      if (enemy.phase !== "ATTACK") return;
+
+      const dangerLeftVisual = enemy.atkSide === "LEFT";
+      const half = canvas.width * 0.5;
+      const dangerX = dangerLeftVisual ? half : 0;
+      const safeX = dangerLeftVisual ? 0 : half;
+      const blink = 0.24 + Math.abs(Math.sin(now * 0.016)) * 0.18;
+
+      ctx.save();
+      ctx.fillStyle = `rgba(239, 68, 68, ${blink})`;
+      ctx.fillRect(dangerX, 0, half, canvas.height);
+
+      ctx.fillStyle = "rgba(34, 197, 94, 0.14)";
+      ctx.fillRect(safeX, 0, half, canvas.height);
+
+      const totalDur = Math.max(1, enemy.phaseEndAt - enemy.phaseStartAt);
+      const ratio = Math.max(0, Math.min(1, (enemy.phaseEndAt - now) / totalDur));
+      const barW = 240;
+      const barH = 10;
+      const barX = canvas.width * 0.5 - barW * 0.5;
+      const barY = 62;
+
+      ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
+      ctx.fillRect(barX, barY, barW, barH);
+      ctx.fillStyle = ratio > 0.35 ? "#fbbf24" : "#ef4444";
+      ctx.fillRect(barX, barY, barW * ratio, barH);
+
+      const rem = Math.max(0.1, (enemy.phaseEndAt - now) / 1000).toFixed(1);
+      ctx.translate(half, 42);
+      ctx.scale(-1, 1);
+      ctx.font = "900 20px 'Segoe UI', sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#fef08a";
+      ctx.strokeStyle = "rgba(0,0,0,0.85)";
+      ctx.lineWidth = 5;
+      const label = dangerLeftVisual
+        ? `HOOK KIRI! GESER KE KANAN (${rem}s)`
+        : `HOOK KANAN! GESER KE KIRI (${rem}s)`;
+      ctx.strokeText(label, 0, 0);
+      ctx.fillText(label, 0, 0);
+      ctx.restore();
+    }
+
+    function showPass2pTurnTransition() {
+      const m = getMode();
+      if (m !== "pass2p") return false;
+
+      if (p2Turn === 1) {
+        p1Record = {
+          score,
+          hits,
+          dodges,
+          maxCombo,
+          hp: Math.round(pHp)
+        };
+        p2Turn = 2;
+        startBtn.disabled = false;
+        startBtn.textContent = "Mulai Giliran P2";
+        statusTxt.textContent = `Giliran Pemain 1 selesai (Skor: ${p1Record.score}). Sekarang klik 'Mulai Giliran P2'!`;
+
+        resTitle.textContent = "GILIRAN PEMAIN 1 SELESAI";
+        resDesc.textContent = `Skor Pemain 1: ${p1Record.score}. Tukar posisi di depan kamera lalu klik tombol di bawah untuk giliran Pemain 2!`;
+        resBox1Lbl.textContent = "SKOR P1";
+        resBox2Lbl.textContent = "HIT P1";
+        resBox3Lbl.textContent = "DODGE P1";
+        resBox4Lbl.textContent = "COMBO P1";
+        resScore.textContent = String(p1Record.score);
+        resHits.textContent = String(p1Record.hits);
+        resDodges.textContent = String(p1Record.dodges);
+        resCombo.textContent = `x${p1Record.maxCombo}`;
+        playAgainBtn.textContent = "Mulai Giliran Pemain 2";
+        resultCard.classList.add("show");
+        return true;
+      }
+
+      // Pemain 2 selesai -> bandingkan P1 vs P2
+      const p2Record = { score, hits, dodges, maxCombo, hp: Math.round(pHp) };
+      let winnerTitle = "SERI 2P!";
+      let winnerDesc = `Pemain 1 dan Pemain 2 sama-sama meraih skor ${p1Record.score}.`;
+
+      if (p2Record.score > p1Record.score) {
+        winnerTitle = "PEMAIN 2 MENANG!";
+        winnerDesc = `Pemain 2 unggul (${p2Record.score} pts vs ${p1Record.score} pts).`;
+      } else if (p1Record.score > p2Record.score) {
+        winnerTitle = "PEMAIN 1 MENANG!";
+        winnerDesc = `Pemain 1 unggul (${p1Record.score} pts vs ${p2Record.score} pts).`;
+      }
+
+      p2Turn = 1;
+      p1Record = null;
+      startBtn.disabled = false;
+      startBtn.textContent = "Mulai Ronde";
+      playAgainBtn.textContent = "Tanding 2P Ulang";
+
+      resTitle.textContent = winnerTitle;
+      resDesc.textContent = winnerDesc;
+      resBox1Lbl.textContent = "SKOR P2";
+      resBox2Lbl.textContent = "HIT P2";
+      resBox3Lbl.textContent = "DODGE P2";
+      resBox4Lbl.textContent = "COMBO P2";
+      resScore.textContent = String(p2Record.score);
+      resHits.textContent = String(p2Record.hits);
+      resDodges.textContent = String(p2Record.dodges);
+      resCombo.textContent = `x${p2Record.maxCombo}`;
+      resultCard.classList.add("show");
+      return true;
+    }
+
+    function finishMatch(title, desc, fromRemote = false) {
+      if (!isPlaying && !fromRemote) return;
+      isPlaying = false;
+      clearInterval(timerId);
+      if (animId) cancelAnimationFrame(animId);
+      syncHud();
+      sfx("bell");
+
+      const m = getMode();
+      if (m === "online2p" && !fromRemote) {
+        sendPeer({ type: "finish", title, desc });
+      }
+
+      if (m === "pass2p" && !fromRemote) {
+        if (showPass2pTurnTransition()) return;
+      }
+
+      saveBest(score);
+      startBtn.disabled = false;
+      startBtn.textContent = "Mulai Ronde";
+      playAgainBtn.textContent = "Tanding Lagi";
+      statusTxt.textContent = `${title} — ${desc}`;
+
+      resTitle.textContent = title;
+      resDesc.textContent = desc;
+      resBox1Lbl.textContent = "SKOR AKHIR";
+      resBox2Lbl.textContent = "TOTAL HIT";
+      resBox3Lbl.textContent = "DODGE SUKSES";
+      resBox4Lbl.textContent = "MAX COMBO";
+      resScore.textContent = String(score);
+      resHits.textContent = String(hits);
+      resDodges.textContent = String(dodges);
+      resCombo.textContent = `x${maxCombo}`;
+      resultCard.classList.add("show");
+    }
+
+    function updateEnemy(now, hands) {
+      const m = getMode();
+      if (m === "online2p") {
+        // Di mode 2P Online, lawan di layar adalah teman remote (HP di-sync lewat PeerJS)
+        return;
+      }
+
+      const cfg = getCfg();
+      const enraged = eHp <= 40;
+      const speedMult = enraged ? 1.35 : 1.0;
+
+      if (now >= enemy.nextMoveAt) {
+        const dirX = Math.random() < 0.5 ? -1 : 1;
+        const spd = cfg.moveSpeed * speedMult * (0.75 + Math.random() * 0.5);
+        enemy.vx = dirX * spd;
+        enemy.vy = (Math.random() - 0.5) * 1.4 * speedMult;
+        enemy.nextMoveAt = now + (enraged ? 650 + Math.random() * 550 : 950 + Math.random() * 800);
+      }
+
+      enemy.xOffset += enemy.vx;
+      enemy.yOffset += enemy.vy;
+
+      const maxX = canvas.width * cfg.moveRangeX;
+      const maxY = canvas.height * 0.08;
+
+      if (enemy.xOffset > maxX) { enemy.xOffset = maxX; enemy.vx *= -1; }
+      else if (enemy.xOffset < -maxX) { enemy.xOffset = -maxX; enemy.vx *= -1; }
+
+      if (enemy.yOffset > maxY) { enemy.yOffset = maxY; enemy.vy *= -1; }
+      else if (enemy.yOffset < -maxY) { enemy.yOffset = -maxY; enemy.vy *= -1; }
+
+      const targetInterval = enraged ? 1450 : 2050;
+      if (enemy.phase === "IDLE" && now > enemy.nextHitSideAt) {
+        enemy.hitSide = Math.random() < 0.5 ? "LEFT" : "RIGHT";
+        enemy.nextHitSideAt = now + targetInterval;
+      }
+
+      if (enemy.phase === "IDLE" && now >= enemy.nextActionAt) {
+        const chosenSide = Math.random() < 0.5 ? "LEFT" : "RIGHT";
+        const feintProb = Math.min(0.6, cfg.feintChance + (enraged ? 0.12 : 0));
+
+        if (Math.random() < feintProb) {
+          enemy.phase = "FEINT";
+          enemy.atkSide = chosenSide;
+          enemy.phaseStartAt = now;
+          enemy.phaseEndAt = now + 720;
+        } else {
+          enemy.phase = "ATTACK";
+          enemy.atkSide = chosenSide;
+          enemy.phaseStartAt = now;
+          enemy.phaseEndAt = now + (enraged ? cfg.atkWindow * 0.85 : cfg.atkWindow);
+        }
+      } else if (enemy.phase === "FEINT" && now >= enemy.phaseEndAt) {
+        enemy.phase = "ATTACK";
+        enemy.atkSide = Math.random() < 0.65 ? (enemy.atkSide === "LEFT" ? "RIGHT" : "LEFT") : enemy.atkSide;
+        enemy.phaseStartAt = now;
+        enemy.phaseEndAt = now + (enraged ? cfg.atkWindow * 0.82 : cfg.atkWindow * 0.95);
+      } else if (enemy.phase === "ATTACK" && now >= enemy.phaseEndAt) {
+        const dangerLeftVisual = enemy.atkSide === "LEFT";
+        const avgVisualX =
+          hands.length > 0
+            ? hands.reduce((sum, h) => sum + (1 - h.normX), 0) / hands.length
+            : 0.5;
+
+        const onLeftVisual = avgVisualX < 0.5;
+        const kena = dangerLeftVisual ? onLeftVisual : !onLeftVisual;
+
+        if (kena) {
+          const dmg = enraged ? cfg.dmg + 4 : cfg.dmg;
+          pHp -= dmg;
+          combo = 1;
+          sfx("hurt");
+          flashColor = "rgba(239, 68, 68, 0.36)";
+          flashAlpha = 1;
+          addPopup(canvas.width * 0.5, canvas.height * 0.34, `KENA! -${dmg} HP`, "#f87171", 24);
+        } else {
+          dodges += 1;
+          const pts = 25 * combo;
+          score += pts;
+          counterWindowUntil = now + 1350;
+          sfx("dodge");
+          addPopup(canvas.width * 0.5, canvas.height * 0.34, `DODGE! +${pts}`, "#4ade80", 24);
+        }
+
+        syncHud();
+        enemy.phase = "IDLE";
+        enemy.nextActionAt = now + cfg.cooldownMin + Math.random() * cfg.cooldownRand;
+      }
+    }
+
+    function frameLoop(now) {
+      if (!isPlaying) return;
+
+      frameCounter++;
+      if (now - lastFpsTick >= 500) {
+        currentFps = Math.round((frameCounter * 1000) / (now - lastFpsTick));
+        frameCounter = 0;
+        lastFpsTick = now;
+        fpsTxt.textContent = String(currentFps);
+        spdTxt.textContent = latestSpeed.toFixed(1);
+        handTxt.textContent = latestHandLabel;
+      }
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      if (combo > 1 && now - lastHitAt > 2500) {
+        combo = 1;
+        syncHud();
+      }
+
+      const m = getMode();
+      const cfg = getCfg();
+      const hands = [];
+      let detectedNames = [];
+
+      if (video.readyState >= 2 && video.currentTime !== lastVideoTime) {
+        lastVideoTime = video.currentTime;
+        const res = handLandmarker.detectForVideo(video, now);
+
+        if (res.landmarks && res.landmarks.length > 0) {
+          detectedNames = [];
+          res.landmarks.forEach((lm, idx) => {
+            const palm = lm[9];
+            const hx = palm.x * canvas.width;
+            const hy = palm.y * canvas.height;
+            hands.push({ normX: palm.x });
+
+            const handed = res.handednesses?.[idx]?.[0]?.categoryName || `Hand ${idx + 1}`;
+            detectedNames.push(handed);
+
+            const prev = prevHand.get(handed);
+            const speed = prev ? Math.hypot(hx - prev.x, hy - prev.y) : 0;
+            prevHand.set(handed, { x: hx, y: hy });
+            latestSpeed = Math.max(latestSpeed * 0.6, speed);
+
+            const isPunch = speed >= cfg.punchMinSpeed;
+
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(hx, hy, isPunch ? 27 : 21, 0, Math.PI * 2);
+            ctx.fillStyle = isPunch ? "rgba(56, 189, 248, 0.92)" : "rgba(14, 165, 233, 0.62)";
+            ctx.fill();
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = "#ffffff";
+            ctx.stroke();
+            ctx.restore();
+
+            const t = getTargetPos(now);
+            if (
+              enemy.phase !== "ATTACK" &&
+              Math.hypot(hx - t.x, hy - t.y) < 62 &&
+              isPunch &&
+              now - lastHitAt > 210
+            ) {
+              lastHitAt = now;
+              hits += 1;
+              const isCounter = now < counterWindowUntil;
+              combo = Math.min(10, combo + 1);
+              if (combo > maxCombo) maxCombo = combo;
+
+              const baseDmg = speed > 24 ? 14 : 9;
+              const dmg = isCounter ? baseDmg + 6 : baseDmg;
+              const pts = (isCounter ? 35 : 15) * combo;
+
+              eHp = Math.max(0, eHp - dmg);
+              score += pts;
+              enemy.shake = isCounter ? 11 : 7;
+              enemy.hitSide = enemy.hitSide === "LEFT" ? "RIGHT" : "LEFT";
+              enemy.nextHitSideAt = now + (eHp <= 40 ? 1450 : 2050);
+              if (isCounter) counterWindowUntil = 0;
+
+              syncHud();
+              sfx("hit");
+              addSparks(t.x, t.y, isCounter ? "#facc15" : "#38bdf8", isCounter ? 18 : 11);
+
+              const tag = isCounter ? `COUNTER! -${dmg} HP` : speed > 24 ? `POWER! -${dmg} HP` : `HIT! -${dmg} HP`;
+              addPopup(t.x, t.y - 22, tag, isCounter ? "#facc15" : "#38bdf8", isCounter ? 23 : 20);
+
+              if (m === "online2p") {
+                sendPeer({ type: "hit_you", dmg });
+                sendPeer({ type: "state", hp: pHp, score });
+              }
+            }
+          });
+          latestHandLabel = detectedNames.join(", ");
+        } else {
+          latestHandLabel = "Tidak terdeteksi";
+          latestSpeed *= 0.8;
+        }
+      }
+
+      updateEnemy(now, hands);
+      drawBoxer(now);
+      drawAttackOverlay(now);
+      drawEffects();
+
+      if (eHp <= 0) {
+        finishMatch("MENANG KO!", `Lawan tumbang! Skor ${score} dengan sisa ${Math.round(pHp)} HP.`);
+        return;
+      }
+      if (pHp <= 0) {
+        finishMatch("KALAH KO", `HP kamu habis. Skor akhir: ${score}.`);
+        return;
+      }
+
+      animId = requestAnimationFrame(frameLoop);
+    }
+
+    async function openCamera() {
+      if (video.srcObject) return;
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { width: 640, height: 480, facingMode: "user" },
+        audio: false
+      });
+      video.srcObject = stream;
+      await video.play();
+      canvas.width = video.videoWidth || 640;
+      canvas.height = video.videoHeight || 480;
+    }
+
+    async function startGame(fromRemote = false) {
+      const m = getMode();
+      if (m === "online2p" && !fromRemote) {
+        if (!conn || !conn.open) {
+          statusTxt.textContent = "Hubungkan Room dulu sebelum memulai pertandingan 2P Online.";
+          return;
+        }
+        sendPeer({ type: "start" });
+      }
+
+      try {
+        statusTxt.textContent = "Membuka kamera laptop...";
+        await openCamera();
+
+        const now = performance.now();
+        resultCard.classList.remove("show");
+
+        pHp = 100;
+        eHp = 100;
+        score = 0;
+        combo = 1;
+        maxCombo = 1;
+        hits = 0;
+        dodges = 0;
+        timeLeft = m === "pass2p" ? 45 : 60;
+        lastHitAt = 0;
+        counterWindowUntil = 0;
+        popups = [];
+        sparks = [];
+        flashAlpha = 0;
+        prevHand.clear();
+
+        enemy.shake = 0;
+        enemy.xOffset = 0;
+        enemy.yOffset = 0;
+        enemy.vx = 1.8;
+        enemy.vy = 0;
+        enemy.nextMoveAt = now + 900;
+        enemy.hitSide = "LEFT";
+        enemy.nextHitSideAt = now + 2050;
+        enemy.phase = "IDLE";
+        enemy.nextActionAt = now + 2600;
+
+        syncHud();
+        isPlaying = true;
+        startBtn.disabled = true;
+        startBtn.textContent = m === "pass2p" ? `Ronde P${p2Turn}...` : "Bertanding...";
+        statusTxt.textContent = m === "pass2p"
+          ? `Giliran PEMAIN ${p2Turn} dimulai! Ayunkan tangan ke target PUNCH!`
+          : "Ikuti pergerakan lawan, pukul PUNCH, geser saat HOOK, lalu balas COUNTER!";
+
+        sfx("bell");
+        if (animId) cancelAnimationFrame(animId);
+        animId = requestAnimationFrame(frameLoop);
+
+        clearInterval(timerId);
+        timerId = setInterval(() => {
+          if (!isPlaying) return;
+          timeLeft--;
+          timeTxt.textContent = String(Math.max(0, timeLeft));
+          if (timeLeft <= 0) {
+            if (eHp < pHp) {
+              finishMatch("MENANG ANGKA!", `Waktu habis! HP kamu (${Math.round(pHp)}) lebih unggul dari lawan (${Math.round(eHp)}).`);
+            } else if (pHp < eHp) {
+              finishMatch("KALAH ANGKA", `Waktu habis! HP lawan (${Math.round(eHp)}) masih lebih tinggi dari HP kamu (${Math.round(pHp)}).`);
+            } else {
+              finishMatch("SERI!", `Waktu habis dengan HP seimbang (${Math.round(pHp)} HP).`);
+            }
+          }
+        }, 1000);
+      } catch (err) {
+        statusTxt.textContent = `Gagal buka kamera: ${err.message}`;
+      }
+    }
+
+    function generateRoomCode() {
+      const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      let out = "";
+      for (let i = 0; i < 6; i++) out += chars[Math.floor(Math.random() * chars.length)];
+      return out;
+    }
+
+    createRoomBtn.addEventListener("click", () => {
+      isHost = true;
+      const code = generateRoomCode();
+      roomCodeDisplay.textContent = code;
+      connStatusTxt.textContent = "Membuat room...";
+      connStatusTxt.style.color = "#fbbf24";
+      setupPeer(code);
+    });
+
+    joinRoomBtn.addEventListener("click", () => {
+      const targetCode = roomInput.value.trim().toUpperCase();
+      if (!targetCode) {
+        connStatusTxt.textContent = "Masukkan kode room dulu";
+        return;
+      }
+      isHost = false;
+      roomCodeDisplay.textContent = targetCode;
+      connStatusTxt.textContent = "Menghubungkan...";
+      connStatusTxt.style.color = "#fbbf24";
+      setupPeer();
+      peer.on("open", () => {
+        conn = peer.connect(targetCode);
+        bindConnectionEvents();
+      });
+    });
+
+    async function init() {
+      loadBest();
+      try {
+        const vision = await FilesetResolver.forVisionTasks(
+          "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
+        );
+        handLandmarker = await HandLandmarker.createFromOptions(vision, {
+          baseOptions: {
+            modelAssetPath:
+              "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
+            delegate: "GPU"
+          },
+          runningMode: "VIDEO",
+          numHands: 2,
+          minHandDetectionConfidence: 0.5,
+          minHandPresenceConfidence: 0.5,
+          minTrackingConfidence: 0.5
+        });
+        startBtn.disabled = false;
+        startBtn.textContent = "Mulai Ronde";
+        statusTxt.textContent = "AI siap. Pilih mode (1P vs AI / 2P Bergantian / 2P Online) lalu klik 'Mulai Ronde'.";
+      } catch (err) {
+        statusTxt.textContent = `Gagal memuat AI: ${err.message}`;
+      }
+    }
+
+    modeSelect.addEventListener("change", onModeChange);
+    diffSelect.addEventListener("change", loadBest);
+    startBtn.addEventListener("click", () => startGame(false));
+    playAgainBtn.addEventListener("click", () => startGame(false));
+    closeCardBtn.addEventListener("click", () => resultCard.classList.remove("show"));
+    init();
+  </script>
+</body>
+</html>
